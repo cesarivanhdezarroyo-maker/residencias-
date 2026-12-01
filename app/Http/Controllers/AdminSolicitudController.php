@@ -103,7 +103,8 @@ class AdminSolicitudController extends Controller
         // Así evitamos correos duplicados solo cuando de verdad no cambió nada.
         $huboCambioRelevante = $solicitud->wasChanged('estado_solicitud')
             || $solicitud->wasChanged('credencial_usuario')
-            || $solicitud->wasChanged('credencial_password')
+            // En una baja la contraseña no va en el aviso, así que cambiarla sola no genera otro aviso igual
+            || ($solicitud->tipo_solicitud !== 'BAJA' && $solicitud->wasChanged('credencial_password'))
             || $solicitud->wasChanged('credencial_notas');
 
         if ($huboCambioRelevante && in_array($solicitud->estado_solicitud, ['Aprobado', 'Rechazado'])) {
@@ -391,7 +392,22 @@ class AdminSolicitudController extends Controller
                 $solicitud->categoria->nombre_categoria ?? '-'
             );
 
-            if ($solicitud->estado_solicitud === 'Aprobado') {
+            if ($solicitud->estado_solicitud === 'Aprobado' && $solicitud->tipo_solicitud === 'BAJA') {
+                // En una baja solo se informa qué cuenta se retiró y por qué.
+                // La contraseña (la que bloquea el acceso) es solo para Sistemas: no va en el aviso.
+                $asunto = 'Solicitud aprobada ' . $detalle;
+                $lineas = ['Tu solicitud ' . $detalle . ' fue aprobada. El servicio quedó dado de baja.'];
+
+                if ($solicitud->credencial_usuario) {
+                    $lineas[] = '';
+                    $lineas[] = 'Usuario o equipo dado de baja: ' . $solicitud->credencial_usuario;
+                }
+
+                if ($solicitud->credencial_notas) {
+                    $lineas[] = '';
+                    $lineas[] = 'Motivo: ' . $solicitud->credencial_notas;
+                }
+            } elseif ($solicitud->estado_solicitud === 'Aprobado') {
                 $asunto = 'Solicitud aprobada ' . $detalle;
                 $lineas = ['Tu solicitud ' . $detalle . ' fue aprobada.'];
 
